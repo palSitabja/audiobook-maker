@@ -707,7 +707,7 @@ function handleFile(file){
   const fn=file.name.toLowerCase();
   if(!fn.endsWith('.epub')&&!fn.endsWith('.pdf')&&!fn.endsWith('.txt')&&!fn.endsWith('.abm')){showErr('aerr',t('err_epub'));return}
   // Pre-check dimensione: evita upload destinati al 413 server-side
-  const maxMb=window.ABM_MAX_UPLOAD_MB||50;
+  const maxMb=window.ABM_MAX_UPLOAD_MB||200;
   if(file.size>maxMb*1024*1024){showErr('aerr',t('err_file_too_large',{size:(file.size/1048576).toFixed(1),mb:maxMb}));return}
   document.getElementById('uz').classList.add('ok');
   document.getElementById('ufn').textContent='✓ '+file.name;
@@ -759,7 +759,7 @@ function resetUploadProgress(){
 async function analyzeEpub(file){
   const lo=document.getElementById('alo');lo.classList.add('vis');
   // Sospensione admin: blocca gia` al caricamento, evitando di uploadare il file
-  // (fino a 50MB) per poi essere bloccati. Il backend ricontrolla comunque
+  // (fino a 200MB) per poi essere bloccati. Il backend ricontrolla comunque
   // (guardia autoritativa in /api/analyze).
   try{const sr=await fetch('/api/admin/suspend');if(sr.ok){const sd=await sr.json();if(sd.suspended){showErr('aerr','System under maintenance. Please try again in a few minutes.');lo.classList.remove('vis');resetUploadProgress();return}}}catch(_){}
   const fd=new FormData();fd.append('epub',file);
@@ -775,7 +775,7 @@ async function analyzeEpub(file){
     // Risposta non-JSON (es. pagina HTML 413/5xx di nginx o Werkzeug): messaggio
     // sensato invece di "JSON.parse: unexpected character".
     try{d=await r.json()}catch(_){d={error:'Error: HTTP '+r.status}}
-    if(d.error==='file_too_large'){d.error=t('err_file_too_large',{size:(file.size/1048576).toFixed(1),mb:d.max_mb||window.ABM_MAX_UPLOAD_MB||50})}
+    if(d.error==='file_too_large'){d.error=t('err_file_too_large',{size:(file.size/1048576).toFixed(1),mb:d.max_mb||window.ABM_MAX_UPLOAD_MB||200})}
     // PDF di sole immagini: messaggio nella lingua dell'utente con la via d'uscita
     // (OCR), non l'eccezione grezza del parser.
     if(d.error==='pdf_no_text'){d.error=t('err_pdf_no_text')}

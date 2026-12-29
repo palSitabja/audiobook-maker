@@ -173,9 +173,9 @@ def build_html_template(
     # Limite upload (MB) esposto al JS per il pre-check dimensione file lato client
     # (stessa env var che governa MAX_CONTENT_LENGTH in audiobook_app.py).
     try:
-        _max_upload_mb = int(os.environ.get("ABM_MAX_UPLOAD_MB", "50"))
+        _max_upload_mb = int(os.environ.get("ABM_MAX_UPLOAD_MB", "200"))
     except ValueError:
-        _max_upload_mb = 50
+        _max_upload_mb = 200
     html = html.replace("__MAX_UPLOAD_MB__", str(_max_upload_mb))
     # Banner cookie inline in cima al <body>: il suo testo e' l'LCP per chi
     # arriva la prima volta, e da script defer compariva solo a fine parsing.

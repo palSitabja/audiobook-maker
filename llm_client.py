@@ -116,6 +116,11 @@ def available():
     return client() is not None
 
 
+def _is_local_ollama():
+    base = api_base().lower()
+    return "localhost:11434" in base or "127.0.0.1:11434" in base
+
+
 def thinking_kwargs(effort, thinking, *, log=print):
     """kwargs OpenAI-compatibili per governare il thinking del modello.
 
@@ -128,12 +133,16 @@ def thinking_kwargs(effort, thinking, *, log=print):
     """
     effort = str(effort if effort is not None else "").strip().lower()
     if effort in REASONING_OFF:
+        if _is_local_ollama() and not thinking:
+            return {"reasoning_effort": "none"}
         return {"extra_body": {"thinking": {"type": "enabled" if thinking else "disabled"}}}
     if effort == "medium":
         effort = "high"
     if effort not in REASONING_VALID:
         log(f"[llm] ABM_LLM_REASONING_EFFORT={effort!r} non valido "
             f"(ammessi: none/low/high/max): thinking disabilitato")
+        if _is_local_ollama():
+            return {"reasoning_effort": "none"}
         return {"extra_body": {"thinking": {"type": "disabled"}}}
     return {"reasoning_effort": effort}
 
@@ -170,7 +179,10 @@ def chat_once(system, user, *, max_tokens, timeout, temperature=0.0, json_mode=F
         "timeout": timeout,
     }
     if thinking_off:
-        kwargs["extra_body"] = THINKING_OFF_BODY
+        if _is_local_ollama():
+            kwargs["reasoning_effort"] = "none"
+        else:
+            kwargs["extra_body"] = THINKING_OFF_BODY
     if json_mode:
         kwargs["response_format"] = {"type": "json_object"}
     if extra:

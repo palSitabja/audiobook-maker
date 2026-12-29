@@ -323,7 +323,7 @@ app = Flask(__name__)
 # x_host=0: nginx passa `Host $host` e non imposta X-Forwarded-Host, quindi
 # quell'header, se arriva, l'ha scritto il client.
 app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=0)
-app.config["MAX_CONTENT_LENGTH"] = env_int("ABM_MAX_UPLOAD_MB", 50) * 1024 * 1024
+app.config["MAX_CONTENT_LENGTH"] = env_int("ABM_MAX_UPLOAD_MB", 200) * 1024 * 1024
 # Static assets are cache-busted via ?v=__APP_VERSION__ so a 1-year max-age is safe.
 app.config["SEND_FILE_MAX_AGE_DEFAULT"] = 31536000  # 1 year
 
@@ -679,7 +679,7 @@ ABM_SHARE_UPLOAD_TTL_SEC = env_int("ABM_SHARE_UPLOAD_TTL_SEC", 3600)
 # - standard (edge-tts/Google): ABM_MAX_TEXT_CHARS
 # - PREMIUM (gemini:): ABM_MAX_GEMINI_TEXT_CHARS, tipicamente piu' basso perche'
 #   le voci Gemini hanno cost-per-char piu' alto e RPM/RPD piu' restrittive.
-MAX_TEXT_CHARS = env_int("ABM_MAX_TEXT_CHARS", 1500000)
+MAX_TEXT_CHARS = env_int("ABM_MAX_TEXT_CHARS", 0)
 MAX_GEMINI_TEXT_CHARS = env_int("ABM_MAX_GEMINI_TEXT_CHARS", 800000)
 # Voci Speechify (PREMIUM): stesso cap di Gemini per default,
 # override indipendente disponibile.
@@ -5047,7 +5047,7 @@ def api_generate():
         # poi essere rifiutato dal cap a valle (riga ~6448) senza rimborso.
         _max_chars_pre = _effective_max_text_chars(voice, job)
         _sel_chars_pre = sum(getattr(ch, "char_count", 0) for ch in chs_pre)
-        if _sel_chars_pre > _max_chars_pre:
+        if _max_chars_pre > 0 and _sel_chars_pre > _max_chars_pre:
             return jsonify({
                 "error": f"Selection too large: {_sel_chars_pre:,} characters "
                          f"(limit {_max_chars_pre:,}). Please reduce the chapter selection.",
@@ -5363,7 +5363,7 @@ def api_generate():
         # comunque rifiutato dal cap a valle).
         _max_chars_pre = _effective_max_text_chars(voice, job)
         _sel_chars_pre = sum(getattr(ch, "char_count", 0) for ch in chs_pre)
-        if _sel_chars_pre > _max_chars_pre:
+        if _max_chars_pre > 0 and _sel_chars_pre > _max_chars_pre:
             return jsonify({
                 "error": f"Selection too large: {_sel_chars_pre:,} characters "
                          f"(limit {_max_chars_pre:,}). Please reduce the chapter selection.",
@@ -5595,7 +5595,7 @@ def api_generate():
     # (default 800k, piu' restrittivo) data la maggior pressione su cost/RPM.
     max_text_chars = _effective_max_text_chars(voice, job)
     selected_chars = sum(ch.char_count for ch in info.chapters)
-    if selected_chars > max_text_chars:
+    if max_text_chars > 0 and selected_chars > max_text_chars:
         with _jobs_lock:
             if job["status"] == "generating":
                 job["status"] = "optimized" if job.get("ai_optimized") else "analyzed"
@@ -6650,7 +6650,7 @@ def api_optimize_estimate(job_id):
     selected_chars_total = sum(
         ch.char_count for ch in info.chapters if ch.index in selected_set_cap
     )
-    if selected_chars_total > max_text_chars:
+    if max_text_chars > 0 and selected_chars_total > max_text_chars:
         return jsonify({
             "error": f"Selection too large: {selected_chars_total:,} characters "
                      f"(limit {max_text_chars:,}). Please reduce the chapter selection.",
@@ -7339,7 +7339,7 @@ def api_paypal_create_order_gemini():
     # e il job viene poi rifiutato senza che il denaro sia stato consumato.
     _max_chars_voice = _effective_max_text_chars(voice_id, job)
     _sel_chars_voice = sum(getattr(ch, "char_count", 0) for ch in chs)
-    if _sel_chars_voice > _max_chars_voice:
+    if _max_chars_voice > 0 and _sel_chars_voice > _max_chars_voice:
         return jsonify({
             "error": f"Selection too large: {_sel_chars_voice:,} characters "
                      f"(limit {_max_chars_voice:,}). Please reduce the chapter selection.",
@@ -7629,7 +7629,7 @@ def api_optimize():
         selected_chars_total = sum(
             ch.char_count for ch in info.chapters if ch.index in selected_set_for_cap
         )
-        if selected_chars_total > max_text_chars:
+        if max_text_chars > 0 and selected_chars_total > max_text_chars:
             # Release the "optimizing" status claimed above so the user can
             # retry with a smaller selection.
             with _jobs_lock:
@@ -9228,7 +9228,7 @@ if __name__ == "__main__":
     print(f"  Script folder: {SCRIPT_DIR}")
     print(f"  Data folder:   {UPLOAD_DIR}")
     print(f"  Activity log:  {_activity_log_dir() / 'activity_YYYY-MM.log'}")
-    _max_text_chars_startup = env_str("ABM_MAX_TEXT_CHARS", "1500000")
+    _max_text_chars_startup = env_str("ABM_MAX_TEXT_CHARS", "0")
     print(f"  ABM_MAX_TEXT_CHARS: {_max_text_chars_startup} "
           f"({'env' if 'ABM_MAX_TEXT_CHARS' in os.environ else 'default'})")
     _max_gemini_text_chars_startup = env_str("ABM_MAX_GEMINI_TEXT_CHARS", "800000")
